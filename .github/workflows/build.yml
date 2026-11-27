@@ -1,0 +1,53 @@
+name: Nexora APK Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      -       - name: Find and unpack Nexora ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Keine ZIP-Datei im Hauptverzeichnis gefunden!"
+            exit 1
+          fi
+          echo "Gefunden: $ZIP_FILE"
+          mkdir -p nexora-source
+          unzip -q "$ZIP_FILE" -d nexora-source
+          find nexora-source -name settings.gradle.kts
+        run: |
+          unzip -q "Nexora-Final-Edition(2).zip" -d nexora-source
+          test -f nexora-source/settings.gradle.kts
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Build APK
+        working-directory: nexora-source
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexora-APK
+          path: nexora-source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
